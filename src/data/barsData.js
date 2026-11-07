@@ -214,9 +214,9 @@ export const royalJellyFeature = {
       // it treats, prevents or improves anything.
       title: 'Why people take it',
       tag: 'Protein · B-vitamins · 10-HDA',
-      // TODO: swap for a dedicated photo; this reuses card 1's, mirrored.
-      image: '/royal-t/ingredients/royalJelly.webp',
-      mirror: true,
+      // Cropped from the product shot (plan-t-red-hero.jpg). Swap for a larger
+      // honeycomb photo when you have one; this crop is only ~260px wide.
+      image: '/royal-t/ingredients/honeycomb.webp',
       body: 'Prized for centuries and still being researched, royal jelly carries protein, B-vitamins and 10-HDA, a fatty acid found almost nowhere else in nature. Not suitable for anyone allergic to bees, honey or pollen.',
     },
   ],

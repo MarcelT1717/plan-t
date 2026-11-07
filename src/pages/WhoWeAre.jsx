@@ -1,9 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion, useScroll, useTransform } from 'framer-motion';
+import { animate, motion, useInView, useScroll, useTransform } from 'framer-motion';
 import { Stethoscope, ArrowRight } from 'lucide-react';
 import { site } from '../data/site';
-import { barsData, flavorIds } from '../data/barsData';
+import { barsData, ingredientCatalog } from '../data/barsData';
 import { usePageTitle } from '../hooks/usePageTitle';
 
 const ease = [0.22, 1, 0.36, 1];
@@ -24,30 +24,33 @@ const pop = (delay = 0, tilt = 0) => ({
 
 // Every figure here must stay tied to its published source. Describe what the
 // studies found; never say Royal T raises testosterone.
-const stats = [
-  { value: '~1%', label: 'Yearly decline', source: 'Travison et al., J Clin Endocrinol Metab, 2007' },
-  { value: '10–15%', label: 'Lower after a week of short sleep', source: 'Leproult & Van Cauter, JAMA, 2011' },
-  { value: '5', label: 'Ingredients in every bar', source: 'Nothing else' },
-];
-
 const research = [
   {
     stat: '~1%',
     unit: 'a year',
+    title: 'Falling, generation after generation.',
     body: 'Average testosterone in American men fell by roughly one percent a year between 1987 and 2004, a drop not explained by ageing.',
-    source: 'Travison et al., Journal of Clinical Endocrinology & Metabolism, 2007',
+    authors: 'Travison et al.',
+    journal: 'Journal of Clinical Endocrinology & Metabolism',
+    year: '2007',
   },
   {
     stat: '15–39',
     unit: 'years old',
+    title: "Young men aren't exempt.",
     body: 'The decline shows up in young men too. National US data from 1999 to 2016 found falling levels among adolescents and young adults.',
-    source: 'Lokeshwar et al., European Urology Focus, 2021',
+    authors: 'Lokeshwar et al.',
+    journal: 'European Urology Focus',
+    year: '2021',
   },
   {
     stat: '10–15%',
     unit: 'lower',
+    title: 'Sleep moves the needle fast.',
     body: 'One week of sleeping five hours a night lowered daytime testosterone by 10 to 15 percent in young, healthy men.',
-    source: 'Leproult & Van Cauter, JAMA, 2011',
+    authors: 'Leproult & Van Cauter',
+    journal: 'JAMA',
+    year: '2011',
   },
 ];
 
@@ -73,14 +76,6 @@ const signatures = [
     tags: ['Dates', 'Raw honey', 'No sweeteners'],
     image: '/royal-t/ingredients/honey.webp',
   },
-  {
-    kicker: 'The Bar',
-    title: ['Small batches,', 'made by hand.'],
-    body: `Three flavors, each pressed, cut and wrapped by hand in small batches in ${site.location}. Every ingredient is printed on the front of the wrapper.`,
-    tags: ['Red', 'Purple', 'Orange'],
-    image: '/royal-t/og.jpg',
-    contain: true,
-  },
 ];
 
 // [word, accent]
@@ -91,6 +86,26 @@ const statement = [
 ];
 
 const goldGradient = 'text-transparent bg-clip-text bg-gradient-to-r from-[#F1D79A] via-[#D4AF65] to-[#B98F3E]';
+
+/** Animates every number inside a string (e.g. "10–15%") up from zero once it scrolls into view. */
+function CountUp({ value, className = '' }) {
+  const ref = useRef(null);
+  const inView = useInView(ref, { once: true, margin: '-80px' });
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    if (!inView) return undefined;
+    const controls = animate(0, 1, { duration: 1.6, ease, onUpdate: setProgress });
+    return () => controls.stop();
+  }, [inView]);
+
+  const text = value.replace(/\d+/g, (n) => String(Math.round(Number(n) * progress)));
+  return (
+    <span ref={ref} className={className} aria-label={value}>
+      <span aria-hidden="true">{text}</span>
+    </span>
+  );
+}
 
 function Eyebrow({ children, center }) {
   return (
@@ -171,86 +186,188 @@ function Statement() {
 
 const titleCase = (s) => s.toLowerCase().replace(/(^|[\s-])\w/g, (c) => c.toUpperCase());
 
-/** Flavor tabs and menu-style ingredient cards. */
-function Ingredients() {
-  const [flavor, setFlavor] = useState(flavorIds[0]);
-  const bar = barsData[flavor];
-  const odd = bar.ingredients.length % 2 === 1;
+// The ingredients worth spotlighting: the two from the hive that are in every bar,
+// then each flavor's signature ingredient. Dates and nuts are left out on purpose.
+const KEY_INGREDIENTS = ['royalJelly', 'honey', 'beets', 'pomegranate', 'turmeric'];
 
+/** Which flavor an ingredient is the signature of, if any. */
+const signatureOf = (key) => Object.values(barsData).find((bar) => bar.featured === key);
+
+/** Simple list of the key ingredients: photo, name, one line and its nutrients. */
+function Ingredients() {
   return (
     <section className="py-24 md:py-32 bg-[#211D18] border-t border-[#F5F1E8]/5">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end mb-12">
-          <motion.div className="lg:col-span-7" {...reveal()}>
-            <Eyebrow>Inside the Bar</Eyebrow>
-            <Headline lead="Five ingredients," accent="nothing extra." className="text-4xl sm:text-5xl lg:text-6xl" />
-          </motion.div>
-          <motion.p className="lg:col-span-5 text-[#F5F1E8]/55 text-sm leading-relaxed lg:text-right" {...reveal(0.1)}>
-            Every flavor shares the same base of dates, raw honey and royal jelly. Pick a flavor to see what makes it different.
-          </motion.p>
-        </div>
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <motion.div className="text-center max-w-2xl mx-auto mb-12 md:mb-16" {...reveal()}>
+          <Eyebrow center>Inside the Bar</Eyebrow>
+          <Headline lead="The ingredients" accent="that matter." className="text-4xl sm:text-5xl lg:text-6xl mb-5" />
+          <p className="text-[#F5F1E8]/55 leading-relaxed">
+            Raw honey and royal jelly go into every bar. Each flavor then gets one signature ingredient of its own.
+          </p>
+        </motion.div>
 
-        <div className="flex justify-center mb-10">
-          <div className="inline-flex p-1.5 rounded-full bg-[#1A1714] border border-[#F5F1E8]/10" role="tablist" aria-label="Flavor">
-            {flavorIds.map((id) => (
-              <button
-                key={id}
-                role="tab"
-                aria-selected={flavor === id}
-                onClick={() => setFlavor(id)}
-                className={`relative px-5 sm:px-7 py-2.5 rounded-full text-[11px] font-semibold tracking-[0.25em] uppercase transition-colors duration-300 ${
-                  flavor === id ? 'text-[#080808]' : 'text-[#F5F1E8]/60 hover:text-[#F5F1E8]'
-                }`}
-              >
-                {flavor === id && (
-                  <motion.span layoutId="flavor-pill" className="absolute inset-0 rounded-full bg-gradient-to-r from-[#E4C57E] via-[#D4AF65] to-[#B98F3E]" transition={{ duration: 0.4, ease }} />
-                )}
-                <span className="relative">{barsData[id].variant}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <AnimatePresence mode="wait">
-          <motion.ul
-            key={flavor}
-            className="grid grid-cols-1 md:grid-cols-2 gap-4"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.35, ease }}
-          >
-            {bar.ingredients.map((item, i) => (
+        <ul className="border-t border-[#F5F1E8]/10">
+          {KEY_INGREDIENTS.map((key, i) => {
+            const ing = ingredientCatalog[key];
+            const bar = signatureOf(key);
+            return (
               <motion.li
-                key={item.key}
-                {...pop(i * 0.08)}
-                className={`flex gap-5 p-5 sm:p-6 rounded-3xl bg-[#2A251F] border border-[#F5F1E8]/5 hover:border-[#D4AF65]/30 transition-colors duration-300 ${
-                  odd && i === bar.ingredients.length - 1 ? 'md:col-span-2 md:w-[calc(50%-0.5rem)] md:mx-auto' : ''
-                }`}
+                key={key}
+                className="group grid grid-cols-[auto_1fr] md:grid-cols-[auto_15rem_1fr] items-center gap-x-5 sm:gap-x-8 gap-y-3 py-7 px-2 sm:px-4 border-b border-[#F5F1E8]/10 hover:bg-[#F5F1E8]/[0.02] transition-colors duration-300"
+                {...reveal(i * 0.06)}
               >
-                <img src={item.image} alt="" className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover ring-1 ring-[#D4AF65]/30 flex-shrink-0" />
-                <div className="min-w-0">
-                  <div className="flex items-baseline justify-between gap-3 mb-1.5">
-                    <h3 className="font-display text-xl sm:text-2xl">{item.name}</h3>
-                    <span className="font-display text-[#D4AF65]/70 text-sm">0{i + 1}</span>
-                  </div>
-                  <p className="text-[#F5F1E8]/55 text-sm leading-relaxed mb-3">{item.description}</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {item.nutrients.map((n) => (
-                      <span key={n} className="px-2.5 py-1 rounded-full border border-[#D4AF65]/25 text-[#F5F1E8]/70 text-[9px] font-semibold tracking-[0.18em] uppercase">
-                        {titleCase(n)}
-                      </span>
-                    ))}
-                    {item.note && (
-                      <span className="px-2.5 py-1 rounded-full bg-[#E5A638]/10 text-[#E5A638] text-[9px] font-semibold tracking-[0.18em] uppercase">{item.note}</span>
-                    )}
-                  </div>
+                <img
+                  src={ing.image}
+                  alt=""
+                  className="row-span-2 md:row-span-1 self-start md:self-center w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover ring-1 ring-[#D4AF65]/30 transition-transform duration-500 group-hover:scale-105"
+                />
+
+                <div>
+                  <h3 className="font-display text-xl sm:text-2xl text-[#F5F1E8] mb-1.5">{ing.name}</h3>
+                  <p className="text-[#D4AF65]/80 text-[10px] font-semibold tracking-[0.25em] uppercase">
+                    {bar ? `${bar.variant} signature` : 'In every bar'}
+                  </p>
+                </div>
+
+                <div className="col-start-2 md:col-start-auto">
+                  <p className="text-[#F5F1E8]/60 text-sm leading-relaxed mb-2">{ing.description}</p>
+                  <p className="text-[#F5F1E8]/35 text-[10px] font-semibold tracking-[0.2em] uppercase">
+                    {ing.nutrients.map(titleCase).join('  ·  ')}
+                  </p>
                 </div>
               </motion.li>
-            ))}
-          </motion.ul>
-        </AnimatePresence>
+            );
+          })}
+        </ul>
       </div>
+    </section>
+  );
+}
+
+/*
+ * Testosterone (C19H28O2) as a skeletal formula: rings A, B and C are hexagons,
+ * ring D a pentagon, with the C3 ketone, the C4=C5 double bond, the two angular
+ * methyls and the C17 hydroxyl. Coordinates use a 60-unit bond length.
+ */
+const MOLECULE_BONDS = [
+  // Ring A
+  'M0 -60 L52 -30 L52 30 L0 60 L-52 30 L-52 -30 Z',
+  // Ring B (shares A's right edge)
+  'M52 -30 L103.9 -60 L155.9 -30 L155.9 30 L103.9 60 L52 30',
+  // Ring C (shares B's upper-right edge)
+  'M103.9 -60 L103.9 -120 L155.9 -150 L207.8 -120 L207.8 -60 L155.9 -30',
+  // Ring D (pentagon on C's right edge)
+  'M207.8 -120 L264.9 -138.5 L300.2 -90 L264.9 -41.5 L207.8 -60',
+  // C4=C5 double bond, inner line
+  'M10 46 L44 26',
+  // C3=O ketone (two lines)
+  'M-52 30 L-100 58',
+  'M-46 40 L-94 68',
+  // Angular methyls at C10 and C13
+  'M52 -30 L52 -90',
+  'M207.8 -120 L207.8 -182',
+  // C17 hydroxyl
+  'M264.9 -138.5 L284 -188',
+];
+
+// Ring vertices, drawn as small atom dots so the structure reads clearly.
+const MOLECULE_ATOMS = [
+  [0, -60], [52, -30], [52, 30], [0, 60], [-52, 30], [-52, -30],
+  [103.9, -60], [155.9, -30], [155.9, 30], [103.9, 60],
+  [103.9, -120], [155.9, -150], [207.8, -120], [207.8, -60],
+  [264.9, -138.5], [300.2, -90], [264.9, -41.5],
+];
+
+function TestosteroneMolecule({ className = '' }) {
+  return (
+    <svg viewBox="-150 -240 480 330" className={className} aria-hidden="true">
+      <g fill="none" stroke="#E4C57E" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+        {MOLECULE_BONDS.map((d, i) => (
+          <motion.path
+            key={i}
+            d={d}
+            initial={{ pathLength: 0, opacity: 0 }}
+            animate={{ pathLength: 1, opacity: 1 }}
+            transition={{ duration: 1.4, delay: 0.3 + i * 0.12, ease }}
+          />
+        ))}
+      </g>
+      <motion.g fill="#F1D79A" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 1.6 }}>
+        {MOLECULE_ATOMS.map(([cx, cy]) => <circle key={`${cx},${cy}`} cx={cx} cy={cy} r="3.6" />)}
+      </motion.g>
+      <motion.g
+        fill="#E4C57E"
+        fontFamily="Cinzel, Georgia, serif"
+        fontSize="22"
+        fontWeight="600"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 1, delay: 1.8 }}
+      >
+        <text x="-124" y="84">O</text>
+        <text x="270" y="-196">OH</text>
+      </motion.g>
+    </svg>
+  );
+}
+
+function MissionHero() {
+  const ref = useRef(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
+  const artY = useTransform(scrollYProgress, [0, 1], ['0%', '22%']);
+  const artRotate = useTransform(scrollYProgress, [0, 1], [-5, 4]);
+  const contentY = useTransform(scrollYProgress, [0, 1], ['0%', '-25%']);
+  const contentOpacity = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
+
+  return (
+    <section ref={ref} className="relative min-h-[100svh] flex items-end overflow-x-clip">
+      {/* Faded background: testosterone molecule over a warm glow and a faint lab grid */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_40%,rgba(212,175,101,0.16),transparent_55%)]" />
+      <div
+        className="absolute inset-0 opacity-[0.07]"
+        style={{
+          backgroundImage: 'linear-gradient(#F5F1E8 1px, transparent 1px), linear-gradient(90deg, #F5F1E8 1px, transparent 1px)',
+          backgroundSize: '64px 64px',
+          maskImage: 'radial-gradient(ellipse at 70% 40%, black, transparent 60%)',
+          WebkitMaskImage: 'radial-gradient(ellipse at 70% 40%, black, transparent 60%)',
+        }}
+      />
+      <motion.div
+        className="absolute right-[-40%] sm:right-[-16%] lg:right-[-3%] top-[12%] sm:top-[10%] lg:top-[9%] w-[175%] sm:w-[110%] lg:w-[70%] opacity-[0.32] sm:opacity-[0.5]"
+        style={{ y: artY, rotate: artRotate, maskImage: 'linear-gradient(to bottom, black 45%, transparent 92%)', WebkitMaskImage: 'linear-gradient(to bottom, black 45%, transparent 92%)' }}
+      >
+        <TestosteroneMolecule className="w-full h-auto drop-shadow-[0_0_18px_rgba(212,175,101,0.45)]" />
+      </motion.div>
+      {/* Darken the left so the copy stays readable */}
+      <div className="absolute inset-0 bg-gradient-to-r from-[#1A1714]/85 via-[#1A1714]/30 via-45% to-transparent to-70%" />
+
+      <motion.div
+        className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-32 pb-16 md:pb-24"
+        style={{ y: contentY, opacity: contentOpacity }}
+      >
+        <motion.div
+          className="max-w-2xl"
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.9, delay: 0.15, ease }}
+        >
+          <Eyebrow>Our Mission · Men's Health</Eyebrow>
+          <Headline as="h1" immediate lead="Testosterone is" accent="declining." className="text-[2.6rem] sm:text-6xl lg:text-7xl mb-7" />
+          <p className="text-[#F5F1E8]/80 text-base sm:text-lg leading-relaxed max-w-xl mb-9">
+            Average testosterone in American men has been falling for decades, and not only because men are getting older.
+            Sleep, training and body weight all play a part. So does what we eat. Royal T exists to make the food part simple.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
+            <a
+              href="#research"
+              className="inline-flex items-center justify-center px-8 py-4 rounded-full bg-gradient-to-r from-[#E4C57E] via-[#D4AF65] to-[#B98F3E] text-[#080808] text-xs font-bold tracking-[0.25em] uppercase hover:shadow-[0_0_40px_rgba(212,175,101,0.35)] transition-shadow duration-300"
+            >
+              See the Research
+            </a>
+          </div>
+        </motion.div>
+      </motion.div>
+
     </section>
   );
 }
@@ -261,118 +378,56 @@ export const WhoWeAre = () => {
   return (
     <div className="min-h-screen bg-[#1A1714] text-[#F5F1E8] overflow-x-hidden">
 
-      {/* Hero: image card left, story right */}
-      <section className="relative pt-28 md:pt-32 pb-20 md:pb-28">
-        <div className="absolute -top-20 right-0 w-[800px] h-[600px] rounded-full bg-[#E5A638]/10 blur-[160px] pointer-events-none" />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-          <motion.div
-            className="lg:col-span-6"
-            initial={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 1, ease }}
-          >
-            <div className="relative lg:aspect-[4/5] rounded-[28px] overflow-hidden border border-[#F5F1E8]/10">
-              <img src="/royal-t/ingredients/honey.webp" alt="" className="absolute inset-0 w-full h-full object-cover scale-110 blur-[6px] opacity-60" />
-              <div className="absolute inset-0 bg-gradient-to-b from-[#1A1714]/70 via-[#1A1714]/80 to-[#1A1714]" />
+      <MissionHero />
 
-              {/* The decline, drawn: illustrative trend, not plotted data */}
-              <div className="relative lg:absolute lg:inset-0 flex flex-col p-7 sm:p-9">
-                <p className="text-[#F5F1E8]/55 text-[10px] font-semibold tracking-[0.3em] uppercase mb-3">Average testosterone, US men</p>
-                <motion.p
-                  className={`font-display lining-nums text-7xl sm:text-8xl leading-none ${goldGradient}`}
-                  initial={{ opacity: 0, y: 30 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.9, delay: 0.3, ease }}
-                >
-                  −1%
-                </motion.p>
-                <p className="font-display text-2xl text-[#F5F1E8]/80 mt-1">a year, every year.</p>
-
-                <div className="flex-1 min-h-0 flex items-end mt-6">
-                <svg viewBox="0 0 400 220" className="w-full h-auto max-h-full overflow-visible" aria-hidden="true">
-                  <defs>
-                    <linearGradient id="hero-trend-fill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#D4AF65" stopOpacity="0.35" />
-                      <stop offset="100%" stopColor="#D4AF65" stopOpacity="0" />
-                    </linearGradient>
-                  </defs>
-                  {[55, 110, 165].map((y) => <line key={y} x1="0" x2="400" y1={y} y2={y} stroke="#F5F1E8" strokeOpacity="0.08" strokeDasharray="4 6" />)}
-                  <motion.path
-                    d="M0 30 C 80 40, 120 62, 200 92 S 320 150, 400 190 L 400 220 L 0 220 Z"
-                    fill="url(#hero-trend-fill)"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ duration: 1.2, delay: 1.4 }}
-                  />
-                  <motion.path
-                    d="M0 30 C 80 40, 120 62, 200 92 S 320 150, 400 190"
-                    fill="none"
-                    stroke="#E4C57E"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                    initial={{ pathLength: 0 }}
-                    animate={{ pathLength: 1 }}
-                    transition={{ duration: 2, delay: 0.5, ease }}
-                  />
-                </svg>
-                </div>
-                <div className="flex justify-between text-[#F5F1E8]/45 text-[10px] font-semibold tracking-[0.25em] mt-3">
-                  <span>1987</span>
-                  <span>2004</span>
-                </div>
-
-                <div className="mt-6 pt-5 border-t border-[#F5F1E8]/10 flex items-end justify-between gap-4">
-                  <p className="font-display text-lg sm:text-xl text-[#F5F1E8]/90">“Real food is where it starts.”</p>
-                  <p className="text-[#F5F1E8]/30 text-[9px] text-right leading-relaxed flex-shrink-0">Illustrative trend<br />Travison et al., 2007</p>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-
-          <motion.div
-            className="lg:col-span-6"
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.9, delay: 0.15, ease }}
-          >
-            <Eyebrow>Our Mission · Men's Health</Eyebrow>
-            <Headline as="h1" immediate lead="Testosterone is" accent="declining." className="text-[2.6rem] sm:text-6xl mb-8" />
-            <p className="text-[#F5F1E8]/70 text-base sm:text-lg leading-relaxed max-w-xl mb-6 first-letter:float-left first-letter:font-display first-letter:text-[4.2rem] first-letter:leading-[0.85] first-letter:mr-3 first-letter:mt-1 first-letter:text-[#D4AF65]">
-              Average testosterone in American men has been falling for decades, and not only because men are getting older.
-              Sleep, training and body weight all play a part. So does what we eat, and too much of it comes in a wrapper with
-              thirty ingredients.
-            </p>
-            <p className="text-[#F5F1E8]/55 leading-relaxed max-w-xl mb-10">
-              Royal T exists to make the food part simple: a bar built on raw honey, royal jelly and whole ingredients, made by hand in {site.location}.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
-              <a
-                href="#research"
-                className="inline-flex items-center justify-center px-8 py-4 rounded-full bg-gradient-to-r from-[#E4C57E] via-[#D4AF65] to-[#B98F3E] text-[#080808] text-xs font-bold tracking-[0.25em] uppercase hover:shadow-[0_0_40px_rgba(212,175,101,0.35)] transition-shadow duration-300"
-              >
-                See the Research
-              </a>
-              <Link
-                to="/#ingredients"
-                className="inline-flex items-center justify-center px-8 py-4 rounded-full border border-[#D4AF65]/40 text-[#D4AF65] text-xs font-bold tracking-[0.25em] uppercase hover:border-[#D4AF65] hover:bg-[#D4AF65]/5 transition-colors duration-300"
-              >
-                Meet the Bars
-              </Link>
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* Stats */}
-      <section className="border-y border-[#F5F1E8]/10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#F5F1E8]/10">
-          {stats.map((s, i) => (
-            <motion.div key={s.label} className="py-10 sm:py-14 text-center px-4" {...pop(i * 0.12)}>
-              <p className={`font-display lining-nums text-5xl lg:text-6xl mb-3 ${goldGradient}`}>{s.value}</p>
-              <p className="text-[#F5F1E8]/75 text-[10px] sm:text-[11px] font-semibold tracking-[0.3em] uppercase mb-2">{s.label}</p>
-              <p className="text-[#F5F1E8]/30 text-[10px]">{s.source}</p>
+      {/* Research: one study per row, stat counting up on the left, citation on the right */}
+      <section id="research" className="relative pt-6 md:pt-10 pb-24 md:pb-32 scroll-mt-20">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end mb-14 md:mb-20">
+            <motion.div className="lg:col-span-8" {...reveal()}>
+              <Eyebrow>The Research</Eyebrow>
+              <Headline lead="What the" accent="studies found." className="text-4xl sm:text-5xl lg:text-6xl" />
             </motion.div>
-          ))}
+            <motion.p className="lg:col-span-4 text-[#F5F1E8]/50 text-sm leading-relaxed lg:text-right" {...reveal(0.1)}>
+              Three peer-reviewed studies, three decades of data. Here is what they found.
+            </motion.p>
+          </div>
+
+          <ol>
+            {research.map((r, i) => (
+              <motion.li key={r.journal} className="relative grid grid-cols-1 md:grid-cols-12 gap-5 md:gap-8 py-10 md:py-14" {...reveal(i * 0.05)}>
+                {/* Top rule that draws itself in */}
+                <span className="absolute inset-x-0 top-0 h-px bg-[#F5F1E8]/10" aria-hidden="true" />
+                <motion.span
+                  className="absolute left-0 top-0 h-px w-full origin-left bg-gradient-to-r from-[#D4AF65] via-[#D4AF65]/60 to-transparent"
+                  initial={{ scaleX: 0 }}
+                  whileInView={{ scaleX: 1 }}
+                  viewport={{ once: true, margin: '-80px' }}
+                  transition={{ duration: 1.4, ease }}
+                  aria-hidden="true"
+                />
+
+                <div className="md:col-span-4">
+                  <p className="text-[#F5F1E8]/35 text-[10px] font-semibold tracking-[0.3em] uppercase mb-4">Study 0{i + 1}</p>
+                  <CountUp value={r.stat} className={`block font-display lining-nums text-6xl sm:text-7xl lg:text-8xl leading-none ${goldGradient}`} />
+                  <p className="text-[#F5F1E8]/55 text-[11px] font-semibold tracking-[0.3em] uppercase mt-3">{r.unit}</p>
+                </div>
+
+                <div className="md:col-span-5 md:pt-8">
+                  <h3 className="font-display text-xl sm:text-2xl text-[#F5F1E8] mb-3">{r.title}</h3>
+                  <p className="text-[#F5F1E8]/60 leading-relaxed">{r.body}</p>
+                </div>
+
+                <div className="md:col-span-3 md:pt-8 md:pl-6 md:border-l border-[#F5F1E8]/10">
+                  <p className="text-[#F5F1E8]/35 text-[10px] font-semibold tracking-[0.3em] uppercase mb-2">Source</p>
+                  <p className="text-[#F5F1E8]/80 text-sm">{r.authors}</p>
+                  <p className="text-[#F5F1E8]/45 text-sm leading-snug">{r.journal}</p>
+                  <p className={`font-display lining-nums text-lg mt-2 ${goldGradient}`}>{r.year}</p>
+                </div>
+              </motion.li>
+            ))}
+          </ol>
+          <div className="h-px bg-[#F5F1E8]/10" aria-hidden="true" />
         </div>
       </section>
 
@@ -387,14 +442,7 @@ export const WhoWeAre = () => {
               <div key={s.kicker} className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
                 <div className={`lg:col-span-6 relative ${flip ? 'lg:order-2' : ''}`}>
                   <ParallaxImage tilt={flip ? 3 : -3} className="aspect-[5/4] rounded-[28px] border border-[#F5F1E8]/10 bg-[#2A251F] group">
-                    {s.contain ? (
-                      <>
-                        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(229,166,56,0.18),transparent_70%)]" />
-                        <img src={s.image} alt="Royal T Red, Purple and Orange labels" className="absolute inset-0 m-auto w-[80%] h-auto rounded-lg transition-transform duration-700 group-hover:scale-[1.03]" />
-                      </>
-                    ) : (
-                      <img src={s.image} alt="" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
-                    )}
+                    <img src={s.image} alt="" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
                   </ParallaxImage>
                   <span className="absolute top-5 left-5 px-4 py-2 rounded-full bg-[#1A1714]/75 backdrop-blur border border-[#F5F1E8]/15 font-display text-sm text-[#F5F1E8] pointer-events-none">
                     0{i + 1} / {s.kicker}
@@ -417,26 +465,6 @@ export const WhoWeAre = () => {
       </section>
 
       <Ingredients />
-
-      {/* Research */}
-      <section id="research" className="py-24 md:py-32 border-t border-[#F5F1E8]/5 scroll-mt-20">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <motion.div className="max-w-2xl mb-14" {...reveal()}>
-            <Eyebrow>The Research</Eyebrow>
-            <Headline lead="What the" accent="studies found." className="text-4xl sm:text-5xl lg:text-6xl" />
-          </motion.div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {research.map((r, i) => (
-              <motion.article key={r.source} className="flex flex-col rounded-3xl bg-[#2A251F] border border-[#F5F1E8]/5 p-8" {...pop(i * 0.12)}>
-                <p className={`font-display lining-nums text-5xl leading-none mb-2 ${goldGradient}`}>{r.stat}</p>
-                <p className="text-[#F5F1E8]/45 text-[10px] font-semibold tracking-[0.3em] uppercase mb-6">{r.unit}</p>
-                <p className="text-[#F5F1E8]/75 text-sm leading-relaxed mb-8">{r.body}</p>
-                <p className="mt-auto pt-5 border-t border-[#F5F1E8]/10 text-[#F5F1E8]/35 text-[11px] leading-relaxed">{r.source}</p>
-              </motion.article>
-            ))}
-          </div>
-        </div>
-      </section>
 
       {/* Foundations */}
       <section className="py-24 md:py-32 bg-[#211D18] border-t border-[#F5F1E8]/5">

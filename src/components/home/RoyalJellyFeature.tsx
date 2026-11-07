@@ -9,7 +9,6 @@ interface FeatureCard {
   body: string;
   image?: string;
   contain?: boolean;
-  mirror?: boolean; // flip and crop differently, so a reused photo doesn't look repeated
   composition?: { label: string; range: string; value: number }[];
   source?: string;
 }
@@ -70,17 +69,16 @@ export function RoyalJellyFeature() {
   return (
     <section className="relative py-24 md:py-32 overflow-hidden" aria-labelledby="royal-jelly-heading">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end mb-12">
-          <div className="lg:col-span-7">
+        {/* Heading and arrows on the left, portrait cards on the right (stacked below lg) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          <div className="lg:col-span-4">
             <p className="text-[#D4AF65] text-[10px] sm:text-xs font-semibold tracking-[0.4em] uppercase mb-5">{royalJellyFeature.eyebrow}</p>
-            <h2 id="royal-jelly-heading" className="font-display text-4xl sm:text-5xl text-[#F5F1E8] leading-[1.1]">
+            <h2 id="royal-jelly-heading" className="font-display text-4xl sm:text-5xl lg:text-[2.6rem] text-[#F5F1E8] leading-[1.1] mb-6">
               {royalJellyFeature.headline}
             </h2>
-          </div>
-          <div className="lg:col-span-5 lg:text-right">
-            <p className="text-[#F5F1E8]/55 text-sm leading-relaxed lg:max-w-sm lg:ml-auto mb-6">{royalJellyFeature.intro}</p>
+            <p className="text-[#F5F1E8]/55 text-sm leading-relaxed max-w-md mb-6">{royalJellyFeature.intro}</p>
             {/* Arrows only when the cards don't all fit */}
-            <div className={`flex gap-2 lg:justify-end ${edges.start && edges.end ? 'hidden' : ''}`}>
+            <div className={`flex gap-2 ${edges.start && edges.end ? 'hidden' : ''}`}>
               {([-1, 1] as const).map((dir) => {
                 const disabled = dir === -1 ? edges.start : edges.end;
                 const Icon = dir === -1 ? ChevronLeft : ChevronRight;
@@ -98,12 +96,11 @@ export function RoyalJellyFeature() {
               })}
             </div>
           </div>
-        </div>
 
         <div
           ref={track}
           onScroll={updateEdges}
-          className="flex gap-5 overflow-x-auto snap-x snap-mandatory pb-4 -mx-4 px-4 sm:mx-0 sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="lg:col-span-8 flex gap-5 overflow-x-auto snap-x snap-mandatory pb-4 -mx-4 px-4 sm:mx-0 sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {cards.map((card, i) => (
             <motion.article
@@ -112,7 +109,8 @@ export function RoyalJellyFeature() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: '-60px' }}
               transition={{ duration: 0.7, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] }}
-              className="snap-start shrink-0 w-[82vw] sm:w-[360px] lg:w-[calc((100%-2.5rem)/3)]"
+              // Two cards fit, the third peeks in from the edge so people swipe or scroll to it.
+              className="snap-start shrink-0 w-[62vw] sm:w-[calc((100%-1.25rem)/2.3)]"
             >
               <div className="relative aspect-[4/5] rounded-2xl overflow-hidden bg-[#2A251F] border border-[#F5F1E8]/5 group">
                 {card.composition ? (
@@ -123,13 +121,7 @@ export function RoyalJellyFeature() {
                     <img src={card.image} alt="" className="absolute inset-0 m-auto h-[82%] w-auto rounded-md shadow-[0_25px_50px_rgba(0,0,0,0.7)] transition-transform duration-700 group-hover:scale-[1.03]" />
                   </>
                 ) : (
-                  <img
-                    src={card.image}
-                    alt=""
-                    className={`absolute inset-0 w-full h-full object-cover transition-transform duration-700 ${
-                      card.mirror ? '-scale-x-[1.35] scale-y-[1.35] object-[30%_80%] group-hover:-scale-x-[1.42] group-hover:scale-y-[1.42]' : 'group-hover:scale-105'
-                    }`}
-                  />
+                  <img src={card.image} alt="" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
                 )}
                 <span className="absolute top-4 left-4 w-10 h-10 rounded-full bg-[#1A1714]/70 backdrop-blur border border-[#D4AF65]/40 flex items-center justify-center font-display text-sm text-[#F5F1E8]">
                   {String(i + 1).padStart(2, '0')}
@@ -142,6 +134,7 @@ export function RoyalJellyFeature() {
               <p className="text-[#F5F1E8]/55 text-sm leading-relaxed">{card.body}</p>
             </motion.article>
           ))}
+        </div>
         </div>
       </div>
     </section>

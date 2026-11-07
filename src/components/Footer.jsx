@@ -19,7 +19,7 @@ export const Footer = () => {
         {/* Waitlist / newsletter */}
         <div
           id="subscribe"
-          className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-12 items-center pb-10 mb-10 border-b border-[#F5F1E8]/10 scroll-mt-24"
+          className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-12 items-center mb-14 scroll-mt-24"
         >
           <div>
             <p className="text-[#D4AF65] text-[10px] font-semibold tracking-[0.4em] uppercase mb-2">Join the Waitlist</p>
